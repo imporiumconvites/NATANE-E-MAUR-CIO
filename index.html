@@ -1236,6 +1236,7 @@
 
     /* Mobile: sketch ocupa a largura toda da tela, ignorando o recuo lateral do container */
     @media (max-width: 767px) {
+      html, body { overflow-x: clip; }
       .sketch-wrap { overflow: visible; }
       .sketch {
         width: 100vw;
@@ -4334,7 +4335,7 @@
           <hr class="divider" aria-hidden="true" />
         </div>
         <div class="dresscode-box reveal">
-          <p class="dresscode-text">Para celebrar este momento especial conosco, sugerimos traje social, com produções elegantes e adequadas à ocasião. Para as mulheres, vestidos, conjuntos ou macacões elegantes; para os homens, terno ou alfaiataria com camisa social.</p>
+          <p class="dresscode-text">Para celebrar este momento especial conosco, sugerimos traje social, com produções elegantes e adequadas à ocasião. Para as mulheres, vestidos elegantes; para os homens, terno ou alfaiataria com camisa social.</p>
           <figure class="dresscode-figure">
             <img src="assets/geral/dresscode.png" alt="Sugestão de traje social: vestido elegante e terno" loading="lazy" />
           </figure>
@@ -5474,8 +5475,8 @@
           requestAnimationFrame(function() {
             requestAnimationFrame(function() {
               carouselApply(false);
-              clearInterval(autoplayTimer);
-              startAutoplay();
+              if (typeof autoplayTimer !== 'undefined') clearInterval(autoplayTimer);
+              if (typeof startAutoplay === 'function') startAutoplay();
             });
           });
         }
