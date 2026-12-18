@@ -4069,6 +4069,24 @@
 
     /* Foto de paralaxe: encosta nas seções vizinhas sem margem extra */
     main .parallax-strip { margin-block: 0; }
+
+    /* ============================================================
+       GALERIA EM MOSAICO (masonry) — sem bordas nem sombras
+       ============================================================ */
+    .mosaic-wrap { max-width: 1100px; margin: 0 auto; padding-inline: 16px; }
+    main #fotos .photo-grid { display: flex; align-items: flex-start; gap: 10px; padding: 0; margin: 0; will-change: auto; }
+    main #fotos .photo-grid-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+    main #fotos .photo-grid-item { flex: none; width: 100%; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
+    main #fotos .photo-grid-item:hover,
+    main #fotos .photo-grid-item:focus-visible { transform: none; box-shadow: none; }
+    main #fotos .photo-grid-item:focus-visible { outline: 2px solid #600629; outline-offset: 2px; }
+    main #fotos .photo-grid-item img { height: auto; }
+    main #fotos .photo-grid-item:hover img { transform: scale(1.04); }
+    main #fotos .photo-grid-item::after { display: none; }
+    main #fotos .photo-grid-actions { margin-top: var(--space-4); }
+    main #fotos .photo-grid-actions[hidden] { display: none; }
+    main #fotos .photo-grid-toggle { padding: 13px 32px; background: transparent; border: 1px solid #600629; border-radius: var(--radius-btn); color: #600629; font-family: var(--font-text); font-weight: 500; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: background-color var(--t-med), color var(--t-med); }
+    main #fotos .photo-grid-toggle:hover { background: #600629; color: #fff; }
   </style>
 </head>
 <body>
@@ -4168,17 +4186,13 @@
     </section>
 
     <section id="fotos" aria-label="Fotos">
-      <div class="gallery-slider-outer" style="margin-top: var(--space-5); margin-bottom: var(--space-3);">
-        <button class="gallery-arrow gallery-arrow--prev" id="galleryPrev" aria-label="Foto anterior">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        <div class="gallery-slider-viewport" id="galleryCarouselViewport">
-          <div class="photo-grid reveal" id="photoGrid" role="list" aria-label="Galeria de fotos"></div>
+      <div class="mosaic-wrap">
+        <div class="photo-grid" id="photoGrid" role="list" aria-label="Galeria de fotos"></div>
+        <div class="photo-grid-actions" id="photoGridActions" hidden>
+          <button type="button" class="photo-grid-toggle" id="photoGridToggle" aria-expanded="false" aria-controls="photoGrid">
+            <span class="photo-grid-toggle-text">Ver mais fotos</span>
+          </button>
         </div>
-        <button class="gallery-arrow gallery-arrow--next" id="galleryNext" aria-label="Próxima foto">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-        </button>
-        <div class="gallery-carousel-dots" id="galleryCarouselDots" aria-hidden="true"></div>
       </div>
 
       <p class="photo-grid-empty" id="photoGridEmpty" hidden>As fotos serão adicionadas em breve. ♥</p>
@@ -5092,116 +5106,6 @@
         var lastFocus = null;
         var firstLoadDone = false;
 
-        // ---- Infinite marquee ----
-        var carouselIdx = 0; // kept for compatibility with applyList
-        function carouselApply() {}
-        function carouselGoTo() {}
-        function carouselBuildDots() {
-          var dotsEl = document.getElementById('galleryCarouselDots');
-          if (dotsEl) dotsEl.innerHTML = '';
-        }
-
-        function startMarquee() {
-          if (!gridEl.firstElementChild) return;
-          // Duplicate items for seamless loop
-          var origItems = Array.prototype.slice.call(gridEl.children);
-          origItems.forEach(function (el) {
-            var clone = el.cloneNode(true);
-            clone.setAttribute('aria-hidden', 'true');
-            gridEl.appendChild(clone);
-          });
-          // Calculate total width of original set
-          var itemW = origItems[0].offsetWidth;
-          var gap   = 14;
-          var totalW = origItems.length * (itemW + gap);
-          var speed  = 40; // px per second
-          var dur    = totalW / speed;
-          gridEl.style.setProperty('--marquee-shift', '-' + totalW + 'px');
-          gridEl.style.setProperty('--marquee-duration', dur + 's');
-          gridEl.classList.add('is-marquee');
-        }
-
-        window.addEventListener('resize', function () {
-          // Re-init on resize: remove clones, restart
-          gridEl.classList.remove('is-marquee');
-          gridEl.style.animation = '';
-          gridEl.style.animationDelay = '';
-          gridEl.style.transform = '';
-          var clones = gridEl.querySelectorAll('[aria-hidden="true"]');
-          clones.forEach(function(c){ c.parentNode.removeChild(c); });
-          requestAnimationFrame(function(){ requestAnimationFrame(startMarquee); });
-        });
-
-        // ---- Drag-to-scrub on the marquee ----
-        (function () {
-          var dragging   = false;
-          var startX     = 0;
-          var baseX      = 0; // translateX when drag started
-          var totalW     = 0; // cached from CSS var
-
-          function getTranslateX() {
-            var m = window.getComputedStyle(gridEl).transform;
-            if (!m || m === 'none') return 0;
-            return new DOMMatrix(m).m41;
-          }
-
-          function beginDrag(clientX) {
-            if (!gridEl.classList.contains('is-marquee')) return;
-            dragging = true;
-            startX   = clientX;
-            baseX    = getTranslateX();
-            totalW   = Math.abs(parseFloat(gridEl.style.getPropertyValue('--marquee-shift')));
-            // Freeze animation, override transform via inline style
-            gridEl.style.animationPlayState = 'paused';
-            gridEl.style.animation = 'none';
-            gridEl.style.transform = 'translateX(' + baseX + 'px)';
-            gridEl.style.cursor = 'grabbing';
-          }
-
-          function moveDrag(clientX) {
-            if (!dragging) return;
-            var delta = clientX - startX;
-            var newX  = baseX + delta;
-            // Wrap so the track stays within the seamless loop range
-            newX = ((newX % -totalW) - totalW) % -totalW;
-            gridEl.style.transform = 'translateX(' + newX + 'px)';
-          }
-
-          function endDrag(clientX) {
-            if (!dragging) return;
-            dragging = false;
-            gridEl.style.cursor = '';
-
-            var finalX = baseX + (clientX - startX);
-            // Normalise finalX to [-totalW, 0)
-            finalX = ((finalX % -totalW) - totalW) % -totalW;
-
-            var dur     = parseFloat(gridEl.style.getPropertyValue('--marquee-duration') ||
-                          getComputedStyle(gridEl).getPropertyValue('--marquee-duration'));
-            // progress 0→1 maps position 0 → -totalW
-            var progress = finalX / -totalW;
-            var delay    = -(progress * dur);
-
-            // Clear overrides, restart animation from computed position
-            gridEl.style.animation   = '';
-            gridEl.style.transform   = '';
-            gridEl.style.animationPlayState = '';
-            // Force reflow so the new delay is picked up
-            gridEl.getBoundingClientRect();
-            gridEl.style.animationDelay = delay + 's';
-          }
-
-          // Mouse
-          gridEl.addEventListener('mousedown', function (e) { beginDrag(e.clientX); e.preventDefault(); });
-          document.addEventListener('mousemove', function (e) { moveDrag(e.clientX); });
-          document.addEventListener('mouseup',   function (e) { endDrag(e.clientX); });
-
-          // Touch
-          gridEl.addEventListener('touchstart', function (e) { beginDrag(e.touches[0].clientX); }, { passive: true });
-          gridEl.addEventListener('touchmove',  function (e) { moveDrag(e.touches[0].clientX); e.preventDefault(); }, { passive: false });
-          gridEl.addEventListener('touchend',   function (e) { endDrag(e.changedTouches[0].clientX); });
-        })();
-
         function isVideo(url) {
           return /\.(mp4|webm|mov|avi|mkv)$/i.test(url.split('?')[0]);
         }
@@ -5447,39 +5351,64 @@
           return btn;
         }
 
-        function renderGrid() {
-          // Mapeia itens existentes por URL para reaproveitamento (sem shimmer)
-          var existing = {};
-          Array.prototype.forEach.call(gridEl.children, function (el) {
-            if (el.dataset && el.dataset.url) existing[el.dataset.url] = el;
-          });
+        // ---- Mosaico (masonry): cada foto vai para a coluna mais baixa ----
+        var INITIAL = 6;
+        var wideScreen = window.matchMedia('(min-width: 768px)');
+        var itemCache = {};
+        var renderToken = 0;
 
-          // Remove do DOM itens que não estão mais em photos
-          Object.keys(existing).forEach(function (url) {
-            if (photos.indexOf(url) === -1) {
-              var el = existing[url];
-              if (el.parentNode) el.parentNode.removeChild(el);
-              delete existing[url];
-            }
-          });
-
-          // Reordena/adiciona itens na ordem de photos
-          photos.forEach(function (url) {
-            var item = existing[url] || createGridItem(url);
-            gridEl.appendChild(item); // move se já existe, insere se novo
-          });
-
-          // Inicializa o slider (sempre ativo)
-          carouselIdx = Math.min(carouselIdx, Math.max(0, photos.length - 1));
-          carouselBuildDots();
-          requestAnimationFrame(function() {
-            requestAnimationFrame(function() {
-              carouselApply(false);
-              if (typeof autoplayTimer !== 'undefined') clearInterval(autoplayTimer);
-              if (typeof startAutoplay === 'function') startAutoplay();
+        function getItem(url) {
+          if (itemCache[url]) return itemCache[url];
+          var btn = createGridItem(url);
+          var img = btn.querySelector('img');
+          var entry = { el: btn, ratio: 1.5, ready: Promise.resolve() };
+          if (img) {
+            img.loading = 'eager'; // o item ainda está fora da página quando carrega
+            entry.ready = new Promise(function (done) {
+              function measure() {
+                if (img.naturalWidth) entry.ratio = img.naturalHeight / img.naturalWidth;
+                done();
+              }
+              if (img.complete && img.naturalWidth) measure();
+              else {
+                img.addEventListener('load', measure);
+                img.addEventListener('error', function () { done(); });
+              }
             });
+          }
+          itemCache[url] = entry;
+          return entry;
+        }
+
+        function renderGrid() {
+          var token = ++renderToken;
+          var list = (expanded ? photos : photos.slice(0, INITIAL)).map(getItem);
+
+          Promise.all(list.map(function (e) { return e.ready; })).then(function () {
+            if (token !== renderToken) return; // chegou um desenho mais novo
+            var total = wideScreen.matches ? 3 : 2;
+            var cols = [];
+            var heights = [];
+            gridEl.innerHTML = '';
+            for (var i = 0; i < total; i++) {
+              var col = document.createElement('div');
+              col.className = 'photo-grid-col';
+              gridEl.appendChild(col);
+              cols.push(col);
+              heights.push(0);
+            }
+            list.forEach(function (entry) {
+              var url = entry.el.dataset.url;
+              if (failedUrls[url]) return;
+              var n = heights.indexOf(Math.min.apply(null, heights));
+              cols[n].appendChild(entry.el);
+              heights[n] += entry.ratio;
+            });
+            if (actionsEl) actionsEl.hidden = expanded || photos.length <= INITIAL;
           });
         }
+
+        if (wideScreen.addEventListener) wideScreen.addEventListener('change', renderGrid);
 
         function applyList(newList) {
           newList = newList || [];
@@ -5510,76 +5439,19 @@
 
           emptyEl.hidden = true;
           renderGrid();
-          applyCollapsedState();
         }
 
         // Mostra metade das fotos por padrão; botão expande / recolhe
+        // Mantido para quem redesenha a galeria após remover uma foto
         function applyCollapsedState() {
-          if (!actionsEl || !toggleBtn || !toggleTxt) {
-            // Elements removed — just start marquee directly
-            gridEl.classList.remove('is-marquee');
-            gridEl.querySelectorAll('[aria-hidden="true"]').forEach(function(c){ c.parentNode.removeChild(c); });
-            requestAnimationFrame(function(){ requestAnimationFrame(startMarquee); });
-            return;
-          }
-
-          // No mobile (carousel) todos os itens ficam visíveis
-          // Slider sempre ativo — esconde botão "ver mais"
-          actionsEl.hidden = true;
-          Array.prototype.forEach.call(gridEl.children, function (it) {
-            it.classList.remove('is-hidden', 'was-hidden');
-          });
-          // Remove previous clones and restart marquee
-          gridEl.classList.remove('is-marquee');
-          gridEl.querySelectorAll('[aria-hidden="true"]').forEach(function(c){ c.parentNode.removeChild(c); });
-          requestAnimationFrame(function(){ requestAnimationFrame(startMarquee); });
-          return;
-
-          // Se 6 fotos ou menos, não vale a pena colapsar
-          if (photos.length <= 6) {
-            actionsEl.hidden = true;
-            Array.prototype.forEach.call(gridEl.children, function (it) {
-              it.classList.remove('is-hidden', 'was-hidden');
-            });
-            return;
-          }
-
-          actionsEl.hidden = false;
-          var initial = Math.ceil(photos.length / 2);
-          var hiddenCount = photos.length - initial;
-
-          Array.prototype.forEach.call(gridEl.children, function (item, i) {
-            var shouldHide = i >= initial;
-            if (expanded) {
-              if (shouldHide) item.classList.add('was-hidden');
-              else            item.classList.remove('was-hidden');
-              item.classList.remove('is-hidden');
-            } else {
-              if (shouldHide) item.classList.add('is-hidden');
-              else            item.classList.remove('is-hidden');
-              item.classList.remove('was-hidden');
-            }
-          });
-
-          if (expanded) {
-            toggleTxt.textContent = 'Ver menos fotos';
-            toggleBtn.setAttribute('aria-expanded', 'true');
-          } else {
-            toggleTxt.textContent = 'Ver mais fotos (+' + hiddenCount + ')';
-            toggleBtn.setAttribute('aria-expanded', 'false');
-          }
+          renderGrid();
         }
 
         if (toggleBtn) {
           toggleBtn.addEventListener('click', function () {
-            expanded = !expanded;
-            gridEl.classList.toggle('is-expanded', expanded);
-            applyCollapsedState();
-            // Se recolheu, traz o usuário de volta para o topo da galeria
-            if (!expanded) {
-              var sec = document.getElementById('galeria');
-              if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
+            expanded = true;
+            toggleBtn.setAttribute('aria-expanded', 'true');
+            renderGrid();
           });
         }
 
